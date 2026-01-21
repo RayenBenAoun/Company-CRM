@@ -1,0 +1,226 @@
+{% extends "crm/base.html" %}
+{% block title %}Command Center{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-end mb-3">
+  <div>
+    <h1 class="h3 mb-1">Command Center</h1>
+    <div class="text-muted">{{ today }}</div>
+  </div>
+</div>
+
+<!-- Top KPI row (compact) -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card shadow-soft p-3">
+      <div class="small muted">Cash Position</div>
+      <div class="h5 mb-0">{{ cash_position }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-soft p-3">
+      <div class="small muted">Runway</div>
+      <div class="h5 mb-0">{{ runway_months }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-soft p-3">
+      <div class="small muted">Active Projects</div>
+      <div class="h5 mb-0">{{ active_projects }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-soft p-3">
+      <div class="small muted">Risk</div>
+      <div class="h5 mb-0">{{ risk_level }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+
+  <!-- LEFT: Workboard -->
+  <div class="col-lg-8">
+
+    <div class="card shadow-soft">
+      <div class="card-header bg-white">
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="fw-semibold">Workboard</div>
+          <div class="small text-muted">Focus: overdue + due today</div>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <!-- Overdue -->
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <div class="fw-semibold">Overdue</div>
+          <span class="badge text-bg-danger">{{ overdue_tasks|length }}</span>
+        </div>
+
+        <div class="table-responsive mb-4">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width:120px;">Status</th>
+                <th>Department</th>
+                <th>Task</th>
+                <th style="width:140px;">Due</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in overdue_tasks|slice:":8" %}
+                <tr>
+                  <td><span class="badge text-bg-danger">OVERDUE</span></td>
+                  <td>{{ t.department.name }}</td>
+                  <td>
+                    <div class="fw-semibold">{{ t.title }}</div>
+                    <div class="small muted">{{ t.get_status_display }} • {{ t.get_priority_display }}</div>
+                  </td>
+                  <td>{{ t.deadline }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4" class="text-muted">No overdue tasks 🎉</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Due today -->
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <div class="fw-semibold">Due Today</div>
+          <span class="badge text-bg-primary">{{ tasks_due_today|length }}</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th>Task</th>
+                <th style="width:160px;">Priority</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in tasks_due_today|slice:":10" %}
+                <tr>
+                  <td>{{ t.department.name }}</td>
+                  <td>
+                    <div class="fw-semibold">{{ t.title }}</div>
+                    <div class="small muted">{{ t.get_status_display }}</div>
+                  </td>
+                  <td>{{ t.get_priority_display }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="3" class="text-muted">No tasks due today.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Fills the “empty space” -->
+    <div class="card shadow-soft mt-3">
+      <div class="card-header bg-white">
+        <div class="fw-semibold">Upcoming (Next 7 Days)</div>
+        <div class="small text-muted">Meetings + deadlines in one place</div>
+      </div>
+      <div class="card-body">
+        <ul class="list-group list-group-flush">
+          {% for item in upcoming|slice:":12" %}
+            <li class="list-group-item d-flex justify-content-between align-items-start">
+              <div>
+                <div class="fw-semibold">
+                  {% if item.kind == "meeting" %}
+                    📅 {{ item.title }}
+                  {% else %}
+                    ✅ {{ item.title }}
+                  {% endif %}
+                </div>
+                <div class="small muted">[{{ item.department }}] {{ item.subtitle }}</div>
+              </div>
+              <div class="text-end small">
+                <div class="fw-semibold">{{ item.when }}</div>
+                <div class="muted">{{ item.day }}</div>
+              </div>
+            </li>
+          {% empty %}
+            <div class="text-muted">Nothing scheduled for the next 7 days.</div>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Compact sidebar (no clutter) -->
+  <div class="col-lg-4">
+
+    <div class="card shadow-soft mb-3">
+      <div class="card-header bg-white fw-semibold">Today</div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between">
+          <span class="muted">Meetings</span>
+          <strong>{{ meetings_today|length }}</strong>
+        </div>
+        <div class="d-flex justify-content-between">
+          <span class="muted">Due today</span>
+          <strong>{{ tasks_due_today|length }}</strong>
+        </div>
+        <div class="d-flex justify-content-between">
+          <span class="muted">Overdue</span>
+          <strong class="text-danger">{{ overdue_tasks|length }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-soft mb-3">
+      <div class="card-header bg-white fw-semibold">Today’s Meetings</div>
+      <div class="card-body">
+        <ul class="list-unstyled mb-0">
+          {% for m in meetings_today|slice:":6" %}
+            <li class="mb-2">
+              <div class="fw-semibold">{{ m.title }}</div>
+              <div class="small muted">[{{ m.department.name }}] {{ m.start_time }}</div>
+            </li>
+          {% empty %}
+            <div class="text-muted">No meetings today.</div>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="card shadow-soft">
+      <div class="card-header bg-white fw-semibold">Alerts</div>
+      <div class="card-body">
+        <ul class="list-unstyled mb-0">
+          {% for a in alerts|slice:":6" %}
+            <li class="mb-2">
+              {% if a.severity == "high" %}
+                <span class="badge text-bg-danger me-2">HIGH</span>
+              {% elif a.severity == "medium" %}
+                <span class="badge text-bg-warning me-2">RISK</span>
+              {% else %}
+                <span class="badge text-bg-secondary me-2">INFO</span>
+              {% endif %}
+              <span>{{ a.message }}</span>
+            </li>
+          {% empty %}
+            <div class="text-muted">No alerts.</div>
+          {% endfor %}
+        </ul>
+
+        <hr class="my-3">
+        <div class="small muted">
+          📰 Daily news digest: coming soon
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+{% endblock %}

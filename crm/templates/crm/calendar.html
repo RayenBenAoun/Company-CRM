@@ -1,0 +1,259 @@
+{% extends "crm/base.html" %}
+{% block title %}Calendar{% endblock %}
+
+{% block extra_head %}
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-end mb-3">
+  <div>
+    <h1 class="h3 mb-1">Calendar</h1>
+    <div class="text-muted">Drag, drop, click to create — Google Calendar style MVP</div>
+  </div>
+
+  <button class="btn btn-primary" id="btnNew">+ New Event</button>
+</div>
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    <div id="calendar"></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="eventModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalTitle">New Event</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <input type="hidden" id="eventId">
+
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label">Title</label>
+            <input class="form-control" id="title">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Type</label>
+            <select class="form-select" id="event_type">
+              <option value="meeting">Meeting</option>
+              <option value="task">Task</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Start</label>
+            <input class="form-control" id="start" placeholder="YYYY-MM-DDTHH:MM:SS">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">End</label>
+            <input class="form-control" id="end" placeholder="YYYY-MM-DDTHH:MM:SS (optional)">
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label">Department</label>
+            <select class="form-select" id="department_id">
+              <option value="">—</option>
+              {% for d in departments %}
+                <option value="{{ d.id }}">{{ d.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-8">
+            <label class="form-label">Location</label>
+            <input class="form-control" id="location">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" rows="3" id="description"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer d-flex justify-content-between">
+        <button class="btn btn-outline-danger" id="btnDelete" style="display:none;">Delete</button>
+
+        <div class="d-flex gap-2">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" id="btnSave">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+
+<script>
+  function getCookie(name) {
+    const v = `; ${document.cookie}`;
+    const parts = v.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  const modal = new bootstrap.Modal(document.getElementById("eventModal"));
+
+  function openModalForNew(defaultStart=null, defaultEnd=null) {
+    document.getElementById("modalTitle").innerText = "New Event";
+    document.getElementById("eventId").value = "";
+    document.getElementById("title").value = "";
+    document.getElementById("event_type").value = "meeting";
+    document.getElementById("start").value = defaultStart || "";
+    document.getElementById("end").value = defaultEnd || "";
+    document.getElementById("department_id").value = "";
+    document.getElementById("location").value = "";
+    document.getElementById("description").value = "";
+    document.getElementById("btnDelete").style.display = "none";
+    modal.show();
+  }
+
+  function openModalForEdit(fcEvent) {
+    document.getElementById("modalTitle").innerText = "Edit Event";
+    document.getElementById("eventId").value = fcEvent.id;
+    document.getElementById("title").value = fcEvent.title || "";
+    document.getElementById("event_type").value = fcEvent.extendedProps.event_type || "meeting";
+    document.getElementById("start").value = (fcEvent.startStr || "");
+    document.getElementById("end").value = (fcEvent.endStr || "");
+    document.getElementById("department_id").value = (fcEvent.extendedProps.department_id || "");
+    document.getElementById("location").value = (fcEvent.extendedProps.location || "");
+    document.getElementById("description").value = (fcEvent.extendedProps.description || "");
+    document.getElementById("btnDelete").style.display = "inline-block";
+    modal.show();
+  }
+
+  async function postJSON(url, data) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrftoken
+      },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(txt || "Request failed");
+    }
+    return res.json();
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    const calendarEl = document.getElementById("calendar");
+
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: "dayGridMonth",
+      height: "auto",
+      nowIndicator: true,
+      selectable: true,
+      editable: true,
+      headerToolbar: {
+        left: "prev,next today",
+        center: "title",
+        right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek"
+      },
+
+      events: {
+        url: "{% url 'events_feed' %}",
+        failure: function() { alert("Could not load events"); }
+      },
+
+      dateClick: function(info) {
+        // Create an all-day event by default
+        openModalForNew(info.dateStr, "");
+      },
+
+      select: function(info) {
+        // Range selection (week/day views)
+        openModalForNew(info.startStr, info.endStr);
+      },
+
+      eventClick: function(info) {
+        openModalForEdit(info.event);
+      },
+
+      eventDrop: async function(info) {
+        // Drag & drop update
+        try {
+          await postJSON(`/api/events/${info.event.id}/update/`, {
+            start: info.event.start.toISOString(),
+            end: info.event.end ? info.event.end.toISOString() : null,
+          });
+        } catch (e) {
+          alert("Move failed: " + e.message);
+          info.revert();
+        }
+      },
+
+      eventResize: async function(info) {
+        // Resize update
+        try {
+          await postJSON(`/api/events/${info.event.id}/update/`, {
+            start: info.event.start.toISOString(),
+            end: info.event.end ? info.event.end.toISOString() : null,
+          });
+        } catch (e) {
+          alert("Resize failed: " + e.message);
+          info.revert();
+        }
+      },
+    });
+
+    calendar.render();
+
+    document.getElementById("btnNew").addEventListener("click", () => openModalForNew());
+
+    document.getElementById("btnSave").addEventListener("click", async () => {
+      const id = document.getElementById("eventId").value;
+
+      const payload = {
+        title: document.getElementById("title").value,
+        event_type: document.getElementById("event_type").value,
+        start: document.getElementById("start").value,
+        end: document.getElementById("end").value || null,
+        department_id: document.getElementById("department_id").value || null,
+        location: document.getElementById("location").value,
+        description: document.getElementById("description").value,
+      };
+
+      try {
+        if (!id) {
+          await postJSON("{% url 'event_create' %}", payload);
+        } else {
+          await postJSON(`/api/events/${id}/update/`, payload);
+        }
+        modal.hide();
+        calendar.refetchEvents();
+      } catch (e) {
+        alert("Save failed: " + e.message);
+      }
+    });
+
+    document.getElementById("btnDelete").addEventListener("click", async () => {
+      const id = document.getElementById("eventId").value;
+      if (!id) return;
+
+      if (!confirm("Delete this event?")) return;
+
+      try {
+        await postJSON(`/api/events/${id}/delete/`, {});
+        modal.hide();
+        calendar.refetchEvents();
+      } catch (e) {
+        alert("Delete failed: " + e.message);
+      }
+    });
+  });
+</script>
+{% endblock %}

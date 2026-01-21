@@ -1,0 +1,42 @@
+{% extends "crm/base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Sign in</div>
+        <div class="card-body">
+          {% if form.errors %}
+            <div class="alert alert-danger">Invalid username or password.</div>
+          {% endif %}
+
+          <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label">Username</label>
+              <input class="form-control" name="username" autofocus required>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Password</label>
+              <input class="form-control" type="password" name="password" required>
+            </div>
+
+            {% if next %}
+              <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+
+            <button class="btn btn-dark w-100" type="submit">Login</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="text-center small text-muted mt-3">
+        Command Center access required
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

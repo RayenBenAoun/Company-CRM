@@ -1,0 +1,87 @@
+{% extends "crm/base.html" %}
+{% block title %}{{ department.name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 fw-semibold mb-0">{{ department.name }}</h1>
+  <div class="soft-muted">{{ dept_status_icon }} {{ dept_kpi_text }} · {{ today }}</div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header fw-semibold">Overdue</div>
+      <div class="card-body">
+        {% if overdue %}
+          <ul class="list-group list-group-flush">
+            {% for t in overdue %}
+              <li class="list-group-item px-0">
+                <div class="fw-semibold">{{ t.title }}</div>
+                <div class="soft-muted small">Due {{ t.deadline }} · {{ t.get_status_display }} · {{ t.get_priority_display }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-muted">No overdue tasks.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header fw-semibold">Due Today</div>
+      <div class="card-body">
+        {% if due_today %}
+          <ul class="list-group list-group-flush">
+            {% for t in due_today %}
+              <li class="list-group-item px-0">
+                <div class="fw-semibold">{{ t.title }}</div>
+                <div class="soft-muted small">{{ t.get_status_display }} · {{ t.get_priority_display }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-muted">Nothing due today.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header fw-semibold">In Progress</div>
+      <div class="card-body">
+        {% if ongoing %}
+          <ul class="list-group list-group-flush">
+            {% for t in ongoing %}
+              <li class="list-group-item px-0">
+                <div class="fw-semibold">{{ t.title }}</div>
+                <div class="soft-muted small">{{ t.get_status_display }} · {{ t.get_priority_display }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-muted">No active tasks in progress.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header fw-semibold">Today's Meetings</div>
+      <div class="card-body">
+        {% if meetings_today %}
+          <ul class="list-group list-group-flush">
+            {% for m in meetings_today %}
+              <li class="list-group-item px-0">
+                <div class="fw-semibold">{{ m.title }}</div>
+                <div class="soft-muted small">{{ m.start_time }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-muted">No meetings today.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
